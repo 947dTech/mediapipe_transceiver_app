@@ -131,11 +131,26 @@ async function main() {
     // フレームごとに検出ループ
     let lastVideoTime = -1;
     function renderLoop() {
+        // 次フレームの予約を先に行い、例外でループが止まらないようにする
+        requestAnimationFrame(renderLoop);
+
+        // HAVE_CURRENT_DATA(2)未満、または解像度0のときはスキップ
+        if (video.readyState < 2 || video.videoWidth === 0) {
+            console.warn("video stream is not opened?");
+            return;
+        }
+
         if (video.currentTime !== lastVideoTime) {
             let timestamp = performance.now();
             let timestamp_ns = timestamp * 1e6;
-            const result = holisticLandmarker.detectForVideo(video, timestamp);
-            // console.log(result); // poseLandmarks / faceLandmarks / leftHandLandmarks / rightHandLandmarks
+            let result;
+            try {
+                result = holisticLandmarker.detectForVideo(video, timestamp);
+                // console.log(result); // poseLandmarks / faceLandmarks / leftHandLandmarks / rightHandLandmarks
+            } catch (e) {
+                console.warn("detect skipped:", e);
+                return;
+            }
 
             // json変換
             let json_msg = {
@@ -285,7 +300,6 @@ async function main() {
 
             lastVideoTime = video.currentTime;
         }
-        requestAnimationFrame(renderLoop);
     }
     renderLoop();
 }
